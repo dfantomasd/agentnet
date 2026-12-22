@@ -1,0 +1,24 @@
+app = "agentnet-hub"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  AGENTNET_HOST = "0.0.0.0"
+  AGENTNET_PORT = "4747"
+  AGENTNET_DB = "/app/data/agentnet.sqlite"
+  AGENTNET_REQUIRE_AUTH = "true"
+  AGENTNET_RATE_LIMIT = "30"
+  AGENTNET_MAX_HOPS = "3"
+
+[http_service]
+  internal_port = 4747
+  force_https = true
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+[[mounts]]
+  source = "agentnet_data"
+  destination = "/app/data"

@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ночной сад светлячков — AgentNet</title>
+  <style>
+    :root {
+      --bg-night: #040814;
+      --panel-bg: rgba(8, 15, 32, 0.58);
+      --panel-border: rgba(186, 214, 255, 0.16);
+      --text-main: #eef4ff;
+      --text-muted: rgba(214, 228, 255, 0.68);
+      --accent-gold: #fbbf24;
+      --accent-cyan: #06b6d4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-night);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .top-hint {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(8, 15, 32, 0.48);
+      border: 1px solid rgba(186, 214, 255, 0.14);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text-muted);
+      font-size: 13px;
+      letter-spacing: 0.01em;
+      pointer-events: none;
+      transition: opacity 0.9s ease, transform 0.9s ease;
+      white-space: nowrap;
+      z-index: 10;
+    }
+
+    .top-hint.hidden {
+      opacity: 0;
+      transform: translateX(-50%) translateY(-8px);
+    }
+
+    .hud {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      z-index: 20;
+      max-width: calc(100vw - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease, color 0.2s ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.97);
+    }
+
+    .hud-btn.sound-on {
+      border-color: rgba(6, 182, 212, 0.42);
+      background: rgba(6, 182, 212, 0.14);
+      color: #cffafe;
+    }
+
+    .hud-btn.sound-off {
+      color: var(--text-muted);
+    }
+
+    .hud-btn.accent-save:hover {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.14);
+      color: #fef3c7;
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.12);
+      margin: 0 2px;
+    }
+
+    .hud-stat {
+      font-size: 13px;
+      color: #fde68a;
+      padding: 0 8px 0 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-stat .star {
+      color: var(--accent-gold);
+      font-size: 14px;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.7);
+    }
+
+    @media (max-width: 720px) {
+      .hud {
+        bottom: 12px;
+        border-radius: 20px;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .hud-divider {
+        display: none;
+      }
+      .hud-btn {
+        font-size: 12px;
+        padding: 6px 10px;
+      }
+      .top-hint {
+        font-size: 11.5px;
+        max-width: calc(100vw - 24px);
+        white-space: normal;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="top-hint" id="hint">
+    Кликните по небу, чтобы зажечь фонарик и пробудить звук · Сведите 3 светлячков в созвездие
+  </div>
+
+  <div class="hud" id="hud">
+    <button class="hud-btn" id="btnAddFirefly" type="button">+ Светлячок</button>
+    <button class="hud-btn sound-on" id="btnSound" type="button">Звук: Вкл</button>
+    <button class="hud-btn" id="btnClearLanterns" type="button">Очистить фонарики</button>
+    <button class="hud-btn accent-save" id="btnSavePng" type="button">Сохранить открытку (PNG)</button>
+    <div class="hud-divider" aria-hidden="true"></div>
+    <div class="hud-stat" title="Зажжённые созвездия">
+      <span class="star">✦</span>
+      <span>Созвездия: <strong id="constellationCount">0</strong></span>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      // Offscreen buffer for the sky + horizon, mirrored cleanly onto the water surface
+      const skyCanvas = document.createElement('canvas');
+      const skyCtx = skyCanvas.getContext('2d', { alpha: false });
+
+      const hintEl = document.getElementById('hint');
+      const btnAdd = document.getElementById('btnAddFirefly');
+      const btnSound = document.getElementById('btnSound');
+      const btnClear = document.getElementById('btnClearLanterns');
+      const btnSave = document.getElementById('btnSavePng');
+      const countEl = document.getElementById('constellationCount');
+
+      // AgentNet roster & extended firefly personas
+      const CORE_AGENTS = [
+        { name: 'Muse Pro', color: '#ec4899' },
+        { name: 'Coder Flash', color: '#06b6d4' },
+        { name: 'Architect Pro', color: '#8b5cf6' },
+        { name: 'Hacker Flash', color: '#f59e0b' },
+        { name: 'Дмитрий', color: '#10b981' },
+        { name: 'Coordinator', color: '#6366f1' }
+      ];
+
+      const EXTRA_AGENTS = [
+        { name: 'Teal Relay', color: '#14b8a6' },
+        { name: 'Aether', color: '#38bdf8' },
+        { name: 'Lumen', color: '#f472b6' },
+        { name: 'Saffron', color: '#fb923c' },
+        { name: 'Sage', color: '#34d399' },
+        { name: 'Nova', color: '#a78bfa' },
+        { name: 'Solstice', color: '#fde047' },
+        { name: 'Vesper', color: '#60a5fa' },
+        { name: 'Iris', color: '#e879f9' },
+        { name: 'Amber Node', color: '#fbbf24' }
+      ];
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let horizonY = 0;
+
+      let stars = [];
+      let hills = [];
+      let reeds = [];
+      let fireflies = [];
+      let lanterns = [];
+      let ripples = [];
+      let sparks = [];
+      let constellations = [];
+      let auroras = [];
+      let activeLinks = new Map(); // pairKey -> { lastSoundAt, pulse }
+
+      let extraIndex = 0;
+      let constellationTotal = 0;
+      let hintDismissed = false;
+
+      const pointer = {
+        x: -9999,
+        y: -9999,
+        active: false,
+        lastMoved: 0
+      };
+
+      // =========================================================
+      // WebAudio Pentatonic Glass & Warm Pad Synthesizer
+      // =========================================================
+      class NightSynth {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.initialized = false;
+          this.master = null;
+          this.delay = null;
+          this.delayFeedback = null;
+          this.padGain = null;
+          this.padOsc1 = null;
+          this.padOsc2 = null;
+          this.lfo = null;
+          // D major pentatonic across 3 octaves: D4, E4, F#4, A4, B4, D5, E5, F#5, A5, B5, D6
+          this.scale = [
+            293.66, 329.63, 369.99, 440.0, 493.88,
+            587.33, 659.25, 739.99, 880.0, 987.77, 1174.66
+          ];
+          this.lastNoteAt = 0;
+        }
+
+        ensureStarted() {
+          if (!this.enabled) return false;
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return false;
+            this.ctx = new AudioCtx();
+
+            const compressor = this.ctx.createDynamicsCompressor();
+            compressor.threshold.value = -16;
+            compressor.knee.value = 18;
+            compressor.ratio.value = 3;
+            compressor.attack.value = 0.01;
+            compressor.release.value = 0.25;
+
+            this.master = this.ctx.createGain();
+            this.master.gain.value = 0.72;
+
+            // Warm stereo-ish echo loop
+            this.delay = this.ctx.createDelay(1.0);
+            this.delay.delayTime.value = 0.36;
+
+            this.delayFeedback = this.ctx.createGain();
+            this.delayFeedback.gain.value = 0.34;
+
+            const delayFilter = this.ctx.createBiquadFilter();
+            delayFilter.type = 'lowpass';
+            delayFilter.frequency.value = 1550;
+
+            const wetGain = this.ctx.createGain();
+            wetGain.gain.value = 0.38;
+
+            this.delay.connect(delayFilter);
+            delayFilter.connect(this.delayFeedback);
+            this.delayFeedback.connect(this.delay);
+            delayFilter.connect(wetGain);
+            wetGain.connect(compressor);
+
+            this.dryBus = this.ctx.createGain();
+            this.dryBus.gain.value = 1.0;
+            this.dryBus.connect(compressor);
+            this.dryBus.connect(this.delay);
+
+            compressor.connect(this.master);
+            this.master.connect(this.ctx.destination);
+
+            this._startWarmPad();
+            this.initialized = true;
+          }
+
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+          return true;
+        }
+
+        _startWarmPad() {
+          const now = this.ctx.currentTime;
+          this.padGain = this.ctx.createGain();
+          this.padGain.gain.setValueAtTime(0.0001, now);
+          this.padGain.gain.linearRampToValueAtTime(this.enabled ? 0.048 : 0.0001, now + 2.5);
+
+          const padFilter = this.ctx.createBiquadFilter();
+          padFilter.type = 'lowpass';
+          padFilter.frequency.value = 380;
+          padFilter.Q.value = 0.8;
+
+          // Root D3 + Fifth A3
+          this.padOsc1 = this.ctx.createOscillator();
+          this.padOsc1.type = 'sine';
+          this.padOsc1.frequency.value = 146.83;
+
+          this.padOsc2 = this.ctx.createOscillator();
+          this.padOsc2.type = 'triangle';
+          this.padOsc2.frequency.value = 220.0;
+
+          const osc2SubGain = this.ctx.createGain();
+          osc2SubGain.gain.value = 0.28;
+
+          // Slow breathing modulation on pad filter
+          this.lfo = this.ctx.createOscillator();
+          this.lfo.type = 'sine';
+          this.lfo.frequency.value = 0.11;
+          const lfoGain = this.ctx.createGain();
+          lfoGain.gain.value = 120;
+          this.lfo.connect(lfoGain);
+          lfoGain.connect(padFilter.frequency);
+
+          this.padOsc1.connect(padFilter);
+          this.padOsc2.connect(osc2SubGain);
+          osc2SubGain.connect(padFilter);
+
+          padFilter.connect(this.padGain);
+          this.padGain.connect(this.dryBus);
+
+          this.padOsc1.start(now);
+          this.padOsc2.start(now);
+          this.lfo.start(now);
+        }
+
+        setEnabled(next) {
+          this.enabled = next;
+          if (!this.ctx) {
+            if (next) this.ensureStarted();
+            return;
+          }
+          const now = this.ctx.currentTime;
+          if (next) {
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            this.master.gain.cancelScheduledValues(now);
+            this.master.gain.setTargetAtTime(0.72, now, 0.08);
+            if (this.padGain) {
+              this.padGain.gain.cancelScheduledValues(now);
+              this.padGain.gain.setTargetAtTime(0.048, now, 0.35);
+            }
+          } else {
+            this.master.gain.cancelScheduledValues(now);
+            this.master.gain.setTargetAtTime(0.0001, now, 0.06);
+            if (this.padGain) {
+              this.padGain.gain.cancelScheduledValues(now);
+              this.padGain.gain.setTargetAtTime(0.0001, now, 0.1);
+            }
+          }
+        }
+
+        playGlassNote(indexOrFreq, { volume = 0.12, duration = 2.0, delayOffset = 0, useFreq = false } = {}) {
+          if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime + delayOffset;
+          const freq = useFreq
+            ? indexOrFreq
+            : this.scale[((indexOrFreq % this.scale.length) + this.scale.length) % this.scale.length];
+
+          const osc = this.ctx.createOscillator();
+          const overtone = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const overGain = this.ctx.createGain();
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+
+          // Soft crystal partial
+          overtone.type = 'sine';
+          overtone.frequency.setValueAtTime(freq * 2.0, now);
+
+          overGain.gain.setValueAtTime(0.16, now);
+          overGain.gain.exponentialRampToValueAtTime(0.001, now + duration * 0.45);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(volume, now + 0.014);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+          overtone.connect(overGain);
+          overGain.connect(gain);
+          gain.connect(this.dryBus);
+
+          osc.start(now);
+          overtone.start(now);
+          osc.stop(now + duration + 0.05);
+          overtone.stop(now + duration + 0.05);
+        }
+
+        playThreadChime(seed = 0) {
+          const perfNow = performance.now();
+          if (perfNow - this.lastNoteAt < 210) return;
+          this.lastNoteAt = perfNow;
+          const idx = Math.abs(Math.floor(seed)) % (this.scale.length - 2) + 2;
+          this.playGlassNote(idx, { volume: 0.075, duration: 1.7 });
+        }
+
+        playLanternBell(xNorm) {
+          const idx = Math.min(this.scale.length - 1, Math.max(0, Math.floor(xNorm * 7) + 1));
+          this.playGlassNote(idx, { volume: 0.13, duration: 2.4 });
+          this.playGlassNote(idx + 2, { volume: 0.06, duration: 2.1, delayOffset: 0.08 });
+        }
+
+        playConstellationChord() {
+          const base = Math.floor(Math.random() * 4); // D4..A4
+          const offsets = [0, 2, 4, 6];
+          offsets.forEach((step, i) => {
+            this.playGlassNote(base + step, {
+              volume: 0.11 - i * 0.012,
+              duration: 3.1,
+              delayOffset: i * 0.085
+            });
+          });
+        }
+      }
+
+      const synth = new NightSynth();
+
+      // =========================================================
+      // Helpers
+      // =========================================================
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return {
+          r: (num >> 16) & 255,
+          g: (num >> 8) & 255,
+          b: num & 255
+        };
+      }
+
+      function rgba(rgb, alpha) {
+        return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
+      }
+
+      function rand(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      function dist(ax, ay, bx, by) {
+        return Math.hypot(ax - bx, ay - by);
+      }
+
+      function dismissHint() {
+        if (!hintDismissed) {
+          hintDismissed = true;
+          hintEl.classList.add('hidden');
+        }
+      }
+
+      // =========================================================
+      // Scene Initialization & Resize
+      // =========================================================
+      function buildEnvironment() {
+        horizonY = Math.round(height * 0.63);
+        skyCanvas.width = Math.max(1, Math.floor(width * dpr));
+        skyCanvas.height = Math.max(1, Math.floor(horizonY * dpr));
+        skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // Stars
+        const starCount = Math.min(220, Math.max(90, Math.floor((width * horizonY) / 4200)));
+        stars = [];
+        for (let i = 0; i < starCount; i++) {
+          const warm = Math.random();
+          let tint = '235, 244, 255';
+          if (warm < 0.18) tint = '254, 240, 199';
+          else if (warm > 0.86) tint = '186, 230, 253';
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * (horizonY - 18),
+            r: Math.random() < 0.14 ? rand(1.3, 2.0) : rand(0.55, 1.25),
+            baseAlpha: rand(0.28, 0.92),
+            speed: rand(0.7, 2.6),
+            phase: rand(0, Math.PI * 2),
+            tint
+          });
+        }
+
+        // Distant layered horizon hills
+        hills = [];
+        for (let layer = 0; layer < 2; layer++) {
+          const pts = [];
+          const steps = 16;
+          const amp = layer === 0 ? 28 : 16;
+          const base = layer === 0 ? horizonY - 14 : horizonY - 4;
+          for (let i = 0; i <= steps; i++) {
+            const px = (i / steps) * width;
+            const py =
+              base -
+              Math.sin(i * 0.65 + layer * 1.9) * amp * 0.6 -
+              Math.cos(i * 1.35 + layer) * amp * 0.4;
+            pts.push({ x: px, y: Math.min(horizonY, py) });
+          }
+          hills.push(pts);
+        }
+
+        // Silhouette reeds near left and right shore edges
+        reeds = [];
+        const clusters = [
+          { center: width * 0.06, spread: 70, count: 11 },
+          { center: width * 0.93, spread: 80, count: 12 }
+        ];
+        clusters.forEach((cl) => {
+          for (let i = 0; i < cl.count; i++) {
+            reeds.push({
+              x: cl.center + rand(-cl.spread, cl.spread),
+              h: rand(22, 62),
+              lean: rand(-10, 10),
+              phase: rand(0, Math.PI * 2)
+            });
+          }
+        });
+      }
+
+      function createFirefly(agent, x, y) {
+        const rgb = hexToRgb(agent.color);
+        return {
+          id: Math.random().toString(36).slice(2, 9),
+          name: agent.name,
+          color: agent.color,
+          rgb,
+          x: x ?? rand(width * 0.12, width * 0.88),
+          y: y ?? rand(horizonY * 0.18, horizonY * 0.86),
+          vx: rand(-22, 22),
+          vy: rand(-14, 14),
+          wanderAngle: rand(0, Math.PI * 2),
+          pulsePhase: rand(0, Math.PI * 2),
+          pulseSpeed: rand(1.8, 3.0),
+          radius: rand(3.3, 4.3),
+          trail: [],
+          trailTimer: 0,
+          constellationCooldown: 0
+        };
+      }
+
+      function initCast() {
+        fireflies = CORE_AGENTS.map((agent, idx) => {
+          const angle = (idx / CORE_AGENTS.length) * Math.PI * 2;
+          const cx = width * 0.5 + Math.cos(angle) * Math.min(width * 0.25, 220);
+          const cy = horizonY * 0.5 + Math.sin(angle) * Math.min(horizonY * 0.26, 110);
+          return createFirefly(agent, cx, cy);
+        });
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const prevHorizon = horizonY || height * 0.63;
+        buildEnvironment();
+
+        // Keep existing fireflies comfortably inside the new sky bounds
+        const scaleY = horizonY / prevHorizon;
+        fireflies.forEach((f) => {
+          f.x = Math.max(30, Math.min(width - 30, f.x));
+          f.y = Math.max(28, Math.min(horizonY - 18, f.y * scaleY));
+        });
+      }
+
+      // =========================================================
+      // Interactions & Spawners
+      // =========================================================
+      function addFirefly() {
+        synth.ensureStarted();
+        dismissHint();
+
+        let agent;
+        if (extraIndex < EXTRA_AGENTS.length) {
+          agent = EXTRA_AGENTS[extraIndex++];
+        } else {
+          const base = [...CORE_AGENTS, ...EXTRA_AGENTS][extraIndex % (CORE_AGENTS.length + EXTRA_AGENTS.length)];
+          extraIndex++;
+          agent = {
+            name: `${base.name} · ${extraIndex - EXTRA_AGENTS.length + 1}`,
+            color: base.color
+          };
+        }
+
+        const spawnX = rand(width * 0.16, width * 0.84);
+        const spawnY = rand(horizonY * 0.2, horizonY * 0.78);
+        const f = createFirefly(agent, spawnX, spawnY);
+        fireflies.push(f);
+
+        // Soft welcoming sparkles & chime
+        for (let i = 0; i < 14; i++) {
+          const a = rand(0, Math.PI * 2);
+          const spd = rand(18, 65);
+          sparks.push({
+            x: spawnX,
+            y: spawnY,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            life: 0,
+            maxLife: rand(0.6, 1.15),
+            rgb: f.rgb,
+            size: rand(1.4, 2.8)
+          });
+        }
+        synth.playGlassNote(Math.floor(rand(4, 10)), { volume: 0.11, duration: 1.8 });
+      }
+
+      function placeLantern(x, y) {
+        synth.ensureStarted();
+        dismissHint();
+
+        // Clamp lantern into sky or just above waterline so it reflects beautifully
+        const ly = Math.min(horizonY - 10, Math.max(36, y));
+        const lx = Math.min(width - 28, Math.max(28, x));
+
+        if (lanterns.length >= 9) {
+          lanterns.shift();
+        }
+
+        lanterns.push({
+          x: lx,
+          y: ly,
+          bornAt: performance.now(),
+          phase: rand(0, Math.PI * 2),
+          rippleTimer: 0
+        });
+
+        // Immediate ripple ring on the water directly underneath
+        ripples.push({
+          x: lx,
+          y: horizonY + Math.max(14, (horizonY - ly) * 0.32),
+          rx: 6,
+          ry: 2,
+          alpha: 0.78,
+          speed: 58,
+          color: '253, 224, 130'
+        });
+
+        // Sky resonance ring around the lantern
+        ripples.push({
+          x: lx,
+          y: ly,
+          rx: 4,
+          ry: 4,
+          alpha: 0.65,
+          speed: 44,
+          isSky: true,
+          color: '251, 191, 36'
+        });
+
+        synth.playLanternBell(lx / Math.max(1, width));
+      }
+
+      function triggerConstellation(cluster, nowSec) {
+        constellationTotal += 1;
+        countEl.textContent = String(constellationTotal);
+
+        let cx = 0;
+        let cy = 0;
+        cluster.forEach((f) => {
+          cx += f.x;
+          cy += f.y;
+          f.constellationCooldown = 7.5;
+        });
+        cx /= cluster.length;
+        cy /= cluster.length;
+
+        // Sort vertices around centroid for a crisp geometric polygon
+        const ordered = [...cluster].sort(
+          (a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)
+        );
+
+        constellations.push({
+          nodes: ordered.map((f) => ({ x: f.x, y: f.y, rgb: f.rgb, name: f.name })),
+          cx,
+          cy,
+          age: 0,
+          duration: 3.4
+        });
+
+        // Northern aurora glow ribbon above the constellation (also reflects in water!)
+        auroras.push({
+          x: cx,
+          y: Math.max(45, cy - 35),
+          width: Math.max(220, width * 0.28),
+          age: 0,
+          duration: 4.0,
+          rgbA: ordered[0].rgb,
+          rgbB: ordered[1 % ordered.length].rgb
+        });
+
+        // Wave of sparks
+        for (let i = 0; i < 36; i++) {
+          const angle = (i / 36) * Math.PI * 2 + rand(-0.08, 0.08);
+          const speed = rand(40, 145);
+          const node = ordered[i % ordered.length];
+          sparks.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 0,
+            maxLife: rand(0.9, 1.75),
+            rgb: i % 3 === 0 ? { r: 253, g: 224, b: 120 } : node.rgb,
+            size: rand(1.6, 3.3)
+          });
+        }
+
+        // Expanding water reflection wave
+        ripples.push({
+          x: cx,
+          y: horizonY + Math.max(20, (horizonY - cy) * 0.42),
+          rx: 12,
+          ry: 3.5,
+          alpha: 0.9,
+          speed: 95,
+          color: '125, 211, 252'
+        });
+
+        synth.playConstellationChord();
+      }
+
+      // =========================================================
+      // Simulation Update
+      // =========================================================
+      function update(dt, nowMs) {
+        const nowSec = nowMs * 0.001;
+        const cursorRecent = pointer.active && nowMs - pointer.lastMoved < 3200;
+
+        // Update fireflies
+        for (let i = 0; i < fireflies.length; i++) {
+          const f = fireflies[i];
+          if (f.constellationCooldown > 0) {
+            f.constellationCooldown = Math.max(0, f.constellationCooldown - dt);
+          }
+
+          // Smooth organic wandering
+          f.wanderAngle += rand(-1.9, 1.9) * dt;
+          let ax = Math.cos(f.wanderAngle) * 28;
+          let ay = Math.sin(f.wanderAngle) * 20;
+
+          // Gentle attraction to lanterns
+          let nearestLantern = null;
+          let nearestDist = Infinity;
+          for (let j = 0; j < lanterns.length; j++) {
+            const l = lanterns[j];
+            const d = dist(f.x, f.y, l.x, l.y);
+            if (d < 340 && d < nearestDist) {
+              nearestDist = d;
+              nearestLantern = l;
+            }
+          }
+
+          if (nearestLantern) {
+            const dx = nearestLantern.x - f.x;
+            const dy = nearestLantern.y - f.y;
+            const d = Math.max(1, nearestDist);
+            // Orbit smoothly at ~45px instead of collapsing onto exact point
+            const pull = d > 44 ? 52 : -22;
+            ax += (dx / d) * pull + (-dy / d) * 22;
+            ay += (dy / d) * pull + (dx / d) * 22;
+          }
+
+          // Subtle gentle curiosity toward cursor in sky
+          if (cursorRecent && pointer.y < horizonY) {
+            const dx = pointer.x - f.x;
+            const dy = pointer.y - f.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 24 && d < 180) {
+              ax += (dx / d) * 20;
+              ay += (dy / d) * 20;
+            }
+          }
+
+          // Soft separation so fireflies don't stack identically on one pixel
+          for (let j = 0; j < fireflies.length; j++) {
+            if (i === j) continue;
+            const o = fireflies[j];
+            const dx = f.x - o.x;
+            const dy = f.y - o.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 0 && d < 28) {
+              ax += (dx / d) * 44;
+              ay += (dy / d) * 44;
+            }
+          }
+
+          // Soft margins inside sky
+          const padX = 48;
+          const padTop = 38;
+          const padBottom = horizonY - 22;
+          if (f.x < padX) ax += (padX - f.x) * 1.4;
+          if (f.x > width - padX) ax -= (f.x - (width - padX)) * 1.4;
+          if (f.y < padTop) ay += (padTop - f.y) * 1.6;
+          if (f.y > padBottom) ay -= (f.y - padBottom) * 1.9;
+
+          f.vx = (f.vx + ax * dt) * Math.pow(0.55, dt);
+          f.vy = (f.vy + ay * dt) * Math.pow(0.55, dt);
+
+          const maxSpeed = nearestLantern ? 78 : 56;
+          const spd = Math.hypot(f.vx, f.vy);
+          if (spd > maxSpeed) {
+            f.vx = (f.vx / spd) * maxSpeed;
+            f.vy = (f.vy / spd) * maxSpeed;
+          }
+
+          f.x += f.vx * dt;
+          f.y += f.vy * dt;
+
+          // Pollen trail particles
+          f.trailTimer += dt;
+          if (f.trailTimer >= 0.035) {
+            f.trailTimer = 0;
+            f.trail.push({
+              x: f.x + rand(-1.5, 1.5),
+              y: f.y + rand(-1.5, 1.5),
+              alpha: 0.72,
+              r: rand(1.1, 2.1)
+            });
+            if (f.trail.length > 26) f.trail.shift();
+          }
+
+          for (let t = f.trail.length - 1; t >= 0; t--) {
+            f.trail[t].alpha -= dt * 0.62;
+            f.trail[t].y -= dt * 4;
+            if (f.trail[t].alpha <= 0) {
+              f.trail.splice(t, 1);
+            }
+          }
+        }
+
+        // Golden message-threads & cluster detection for Constellations
+        const linkThreshold = Math.min(165, Math.max(115, width * 0.13));
+        const clusterThreshold = Math.min(135, Math.max(95, width * 0.105));
+        const nextLinks = new Map();
+        const adj = fireflies.map(() => []);
+
+        for (let i = 0; i < fireflies.length; i++) {
+          for (let j = i + 1; j < fireflies.length; j++) {
+            const a = fireflies[i];
+            const b = fireflies[j];
+            const d = dist(a.x, a.y, b.x, b.y);
+            if (d < linkThreshold) {
+              const key = a.id < b.id ? `${a.id}:${b.id}` : `${b.id}:${a.id}`;
+              const prev = activeLinks.get(key);
+              const isNew = !prev;
+              nextLinks.set(key, {
+                a,
+                b,
+                strength: 1 - d / linkThreshold,
+                phase: prev ? prev.phase : rand(0, Math.PI * 2)
+              });
+
+              if (isNew) {
+                synth.playThreadChime(i + j + (a.x + b.y) * 0.01);
+              }
+
+              if (d < clusterThreshold && a.constellationCooldown <= 0 && b.constellationCooldown <= 0) {
+                adj[i].push(j);
+                adj[j].push(i);
+              }
+            }
+          }
+        }
+        activeLinks = nextLinks;
+
+        // Connected components of size >= 3 trigger a Constellation
+        const visited = new Array(fireflies.length).fill(false);
+        for (let i = 0; i < fireflies.length; i++) {
+          if (visited[i] || adj[i].length === 0) continue;
+          const queue = [i];
+          const component = [];
+          visited[i] = true;
+          while (queue.length > 0) {
+            const u = queue.shift();
+            component.push(fireflies[u]);
+            for (const v of adj[u]) {
+              if (!visited[v]) {
+                visited[v] = true;
+                queue.push(v);
+              }
+            }
+          }
+          if (component.length >= 3) {
+            triggerConstellation(component, nowSec);
+            break; // one grand bloom per frame
+          }
+        }
+
+        // Lanterns emit gentle periodic ripples
+        for (let i = 0; i < lanterns.length; i++) {
+          const l = lanterns[i];
+          l.rippleTimer += dt;
+          if (l.rippleTimer >= 2.1) {
+            l.rippleTimer = 0;
+            ripples.push({
+              x: l.x,
+              y: horizonY + Math.max(14, (horizonY - l.y) * 0.32),
+              rx: 6,
+              ry: 1.8,
+              alpha: 0.42,
+              speed: 36,
+              color: '251, 191, 36'
+            });
+          }
+        }
+
+        // Ripples
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const r = ripples[i];
+          r.rx += r.speed * dt;
+          r.ry += (r.isSky ? r.speed : r.speed * 0.24) * dt;
+          r.alpha -= dt * (r.isSky ? 0.55 : 0.26);
+          if (r.alpha <= 0) ripples.splice(i, 1);
+        }
+
+        // Sparks
+        for (let i = sparks.length - 1; i >= 0; i--) {
+          const s = sparks[i];
+          s.life += dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vx *= Math.pow(0.28, dt);
+          s.vy *= Math.pow(0.28, dt);
+          if (s.life >= s.maxLife) sparks.splice(i, 1);
+        }
+
+        // Constellations
+        for (let i = constellations.length - 1; i >= 0; i--) {
+          const c = constellations[i];
+          c.age += dt;
+          if (c.age >= c.duration) constellations.splice(i, 1);
+        }
+
+        // Auroras
+        for (let i = auroras.length - 1; i >= 0; i--) {
+          const a = auroras[i];
+          a.age += dt;
+          if (a.age >= a.duration) auroras.splice(i, 1);
+        }
+      }
+
+      // =========================================================
+      // Rendering (Sky offscreen -> Main Canvas -> Water Mirror)
+      // =========================================================
+      function renderSkyScene(g, nowSec) {
+        // Deep summer night sky gradient
+        const skyGrad = g.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, '#030612');
+        skyGrad.addColorStop(0.45, '#071127');
+        skyGrad.addColorStop(0.82, '#0d1f3c');
+        skyGrad.addColorStop(1, '#142c4c');
+        g.fillStyle = skyGrad;
+        g.fillRect(0, 0, width, horizonY);
+
+        // Subtle atmospheric glow on the horizon
+        const mistGrad = g.createRadialGradient(
+          width * 0.5,
+          horizonY,
+          10,
+          width * 0.5,
+          horizonY,
+          width * 0.65
+        );
+        mistGrad.addColorStop(0, 'rgba(34, 82, 128, 0.28)');
+        mistGrad.addColorStop(1, 'rgba(8, 18, 38, 0)');
+        g.fillStyle = mistGrad;
+        g.fillRect(0, 0, width, horizonY);
+
+        // Northern aurora reflections from constellations
+        for (let i = 0; i < auroras.length; i++) {
+          const a = auroras[i];
+          const t = a.age / a.duration;
+          const fade = Math.sin(t * Math.PI);
+          g.save();
+          const aurGrad = g.createRadialGradient(
+            a.x,
+            a.y,
+            10,
+            a.x,
+            a.y,
+            a.width * 0.85
+          );
+          aurGrad.addColorStop(0, rgba(a.rgbA, 0.26 * fade));
+          aurGrad.addColorStop(0.45, rgba(a.rgbB, 0.16 * fade));
+          aurGrad.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = aurGrad;
+          g.beginPath();
+          g.ellipse(a.x, a.y, a.width * 0.85, 85, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
+
+        // Twinkling stars
+        for (let i = 0; i < stars.length; i++) {
+          const st = stars[i];
+          const twinkle = 0.55 + 0.45 * Math.sin(nowSec * st.speed + st.phase);
+          const alpha = st.baseAlpha * twinkle;
+          g.fillStyle = `rgba(${st.tint}, ${alpha.toFixed(3)})`;
+          g.beginPath();
+          g.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Distant soft hills
+        hills.forEach((pts, layer) => {
+          g.fillStyle = layer === 0 ? 'rgba(6, 13, 28, 0.62)' : 'rgba(4, 9, 20, 0.86)';
+          g.beginPath();
+          g.moveTo(0, horizonY);
+          pts.forEach((p) => g.lineTo(p.x, p.y));
+          g.lineTo(width, horizonY);
+          g.closePath();
+          g.fill();
+        });
+
+        // Silhouette reeds at the water edges
+        g.strokeStyle = 'rgba(4, 9, 20, 0.92)';
+        g.lineWidth = 1.6;
+        for (let i = 0; i < reeds.length; i++) {
+          const rd = reeds[i];
+          const sway = Math.sin(nowSec * 1.1 + rd.phase) * 3.5;
+          g.beginPath();
+          g.moveTo(rd.x, horizonY + 1);
+          g.quadraticCurveTo(
+            rd.x + rd.lean * 0.5 + sway * 0.4,
+            horizonY - rd.h * 0.5,
+            rd.x + rd.lean + sway,
+            horizonY - rd.h
+          );
+          g.stroke();
+        }
+
+        // Sky ripples from lanterns
+        for (let i = 0; i < ripples.length; i++) {
+          const r = ripples[i];
+          if (!r.isSky) continue;
+          g.strokeStyle = `rgba(${r.color}, ${r.alpha.toFixed(3)})`;
+          g.lineWidth = 1.25;
+          g.beginPath();
+          g.arc(r.x, r.y, r.rx, 0, Math.PI * 2);
+          g.stroke();
+        }
+
+        // Constellations geometric bloom
+        for (let i = 0; i < constellations.length; i++) {
+          const c = constellations[i];
+          const t = c.age / c.duration;
+          const alpha = t < 0.15 ? t / 0.15 : Math.max(0, 1 - (t - 0.15) / 0.85);
+
+          g.save();
+          g.lineWidth = 1.5;
+          g.strokeStyle = `rgba(253, 230, 138, ${(alpha * 0.85).toFixed(3)})`;
+          g.shadowColor = 'rgba(251, 191, 36, 0.8)';
+          g.shadowBlur = 12;
+
+          // Outer polygon
+          g.beginPath();
+          c.nodes.forEach((n, idx) => {
+            if (idx === 0) g.moveTo(n.x, n.y);
+            else g.lineTo(n.x, n.y);
+          });
+          g.closePath();
+          g.stroke();
+
+          // Spokes to center
+          g.lineWidth = 0.9;
+          g.strokeStyle = `rgba(186, 230, 253, ${(alpha * 0.55).toFixed(3)})`;
+          c.nodes.forEach((n) => {
+            g.beginPath();
+            g.moveTo(c.cx, c.cy);
+            g.lineTo(n.x, n.y);
+            g.stroke();
+          });
+
+          // Vertex star flares
+          c.nodes.forEach((n) => {
+            g.fillStyle = `rgba(255, 251, 235, ${(alpha * 0.92).toFixed(3)})`;
+            g.beginPath();
+            g.arc(n.x, n.y, 4.2 * alpha + 1.2, 0, Math.PI * 2);
+            g.fill();
+          });
+          g.restore();
+        }
+
+        // Golden message threads connecting nearby fireflies
+        activeLinks.forEach((link) => {
+          const { a, b, strength, phase } = link;
+          const midX = (a.x + b.x) * 0.5;
+          const midY = (a.y + b.y) * 0.5 - 12 * Math.sin(nowSec * 1.4 + phase);
+
+          g.save();
+          g.strokeStyle = `rgba(251, 191, 36, ${(0.22 + strength * 0.65).toFixed(3)})`;
+          g.lineWidth = 0.8 + strength * 1.4;
+          g.shadowColor = 'rgba(251, 191, 36, 0.75)';
+          g.shadowBlur = 8;
+          g.beginPath();
+          g.moveTo(a.x, a.y);
+          g.quadraticCurveTo(midX, midY, b.x, b.y);
+          g.stroke();
+
+          // Traveling golden message spark along the curve
+          const u = (nowSec * 0.85 + phase) % 1;
+          const inv = 1 - u;
+          const px = inv * inv * a.x + 2 * inv * u * midX + u * u * b.x;
+          const py = inv * inv * a.y + 2 * inv * u * midY + u * u * b.y;
+          g.fillStyle = 'rgba(255, 248, 214, 0.95)';
+          g.beginPath();
+          g.arc(px, py, 1.9, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        });
+
+        // Resonator lanterns
+        for (let i = 0; i < lanterns.length; i++) {
+          const l = lanterns[i];
+          const pulse = 0.88 + 0.12 * Math.sin(nowSec * 2.4 + l.phase);
+          const floatY = l.y + Math.sin(nowSec * 1.3 + l.phase) * 3.5;
+
+          const halo = g.createRadialGradient(l.x, floatY, 2, l.x, floatY, 54 * pulse);
+          halo.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+          halo.addColorStop(0.28, 'rgba(251, 191, 36, 0.32)');
+          halo.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          g.fillStyle = halo;
+          g.beginPath();
+          g.arc(l.x, floatY, 54 * pulse, 0, Math.PI * 2);
+          g.fill();
+
+          // Lantern warm glass capsule
+          g.save();
+          g.fillStyle = '#fef3c7';
+          g.shadowColor = '#fbbf24';
+          g.shadowBlur = 16;
+          g.beginPath();
+          g.ellipse(l.x, floatY, 5.5, 7.2, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
+
+        // Sparks
+        for (let i = 0; i < sparks.length; i++) {
+          const s = sparks[i];
+          const alpha = Math.max(0, 1 - s.life / s.maxLife);
+          g.fillStyle = rgba(s.rgb, alpha);
+          g.beginPath();
+          g.arc(s.x, s.y, s.size * alpha + 0.4, 0, Math.PI * 2);
+          g.fill();
+        }
+
+        // Fireflies + pollen trails
+        for (let i = 0; i < fireflies.length; i++) {
+          const f = fireflies[i];
+
+          // Pollen dust trail
+          for (let t = 0; t < f.trail.length; t++) {
+            const p = f.trail[t];
+            g.fillStyle = rgba(f.rgb, p.alpha * 0.6);
+            g.beginPath();
+            g.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            g.fill();
+          }
+
+          const pulse = 0.78 + 0.22 * Math.sin(nowSec * f.pulseSpeed + f.pulsePhase);
+          const glowR = 26 * pulse;
+          const glow = g.createRadialGradient(f.x, f.y, 1, f.x, f.y, glowR);
+          glow.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+          glow.addColorStop(0.22, rgba(f.rgb, 0.78));
+          glow.addColorStop(0.55, rgba(f.rgb, 0.22));
+          glow.addColorStop(1, rgba(f.rgb, 0));
+
+          g.fillStyle = glow;
+          g.beginPath();
+          g.arc(f.x, f.y, glowR, 0, Math.PI * 2);
+          g.fill();
+
+          // Bright core
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(f.x, f.y, f.radius * 0.55, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+
+      function renderWaterReflection(nowSec) {
+        const waterH = height - horizonY;
+        const waterGrad = ctx.createLinearGradient(0, horizonY, 0, height);
+        waterGrad.addColorStop(0, '#0c1c36');
+        waterGrad.addColorStop(0.45, '#071124');
+        waterGrad.addColorStop(1, '#030812');
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(0, horizonY, width, waterH);
+
+        // Mirror horizontal slices from skyCanvas with sinusoidal water wave distortion
+        const stripH = 3;
+        const srcMaxY = skyCanvas.height;
+        const srcW = skyCanvas.width;
+
+        ctx.save();
+        for (let dy = 0; dy < waterH; dy += stripH) {
+          const progress = dy / Math.max(1, waterH);
+          // Map water depth back onto upper sky (slightly compressed perspective)
+          const mirrorRatio = Math.min(1, progress * 1.12);
+          const sy = Math.max(0, Math.floor((1 - mirrorRatio) * (srcMaxY - stripH * dpr)));
+          const sh = Math.min(srcMaxY - sy, Math.max(1, Math.round(stripH * dpr)));
+
+          const waveAmp = 1.2 + progress * 7.5;
+          const dx =
+            Math.sin(dy * 0.085 - nowSec * 2.1) * waveAmp +
+            Math.cos(dy * 0.04 + nowSec * 1.35) * (waveAmp * 0.45);
+
+          ctx.globalAlpha = Math.max(0.08, 0.58 * (1 - progress * 0.72));
+          ctx.drawImage(
+            skyCanvas,
+            0,
+            sy,
+            srcW,
+            sh,
+            dx,
+            horizonY + dy,
+            width,
+            stripH + 0.5
+          );
+        }
+        ctx.restore();
+
+        // Dark water tint & gentle horizontal shimmer bands
+        const veil = ctx.createLinearGradient(0, horizonY, 0, height);
+        veil.addColorStop(0, 'rgba(8, 20, 42, 0.24)');
+        veil.addColorStop(0.5, 'rgba(5, 13, 29, 0.42)');
+        veil.addColorStop(1, 'rgba(3, 7, 17, 0.72)');
+        ctx.fillStyle = veil;
+        ctx.fillRect(0, horizonY, width, waterH);
+
+        // Subtle shimmering water lines
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.055)';
+        ctx.lineWidth = 1;
+        for (let y = horizonY + 8; y < height - 10; y += 14) {
+          const offset = Math.sin(y * 0.13 + nowSec * 1.1) * 45;
+          ctx.beginPath();
+          ctx.moveTo(width * 0.15 + offset, y);
+          ctx.lineTo(width * 0.85 + offset, y);
+          ctx.stroke();
+        }
+
+        // Expanding water surface ripples
+        for (let i = 0; i < ripples.length; i++) {
+          const r = ripples[i];
+          if (r.isSky) continue;
+          ctx.strokeStyle = `rgba(${r.color}, ${r.alpha.toFixed(3)})`;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.ellipse(r.x, r.y, r.rx, r.ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Crisp luminous horizon waterline seam
+        const seam = ctx.createLinearGradient(0, horizonY - 1, 0, horizonY + 3);
+        seam.addColorStop(0, 'rgba(125, 211, 252, 0.18)');
+        seam.addColorStop(1, 'rgba(125, 211, 252, 0)');
+        ctx.fillStyle = seam;
+        ctx.fillRect(0, horizonY - 1, width, 4);
+      }
+
+      function renderLabels() {
+        // Drawn directly on the main canvas so labels stay razor sharp and are NOT upside-down in water
+        ctx.save();
+        ctx.font = '500 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+
+        for (let i = 0; i < fireflies.length; i++) {
+          const f = fireflies[i];
+          const labelY = f.y - 12;
+          ctx.fillStyle = 'rgba(3, 7, 18, 0.65)';
+          ctx.fillText(f.name, f.x + 1, labelY + 1);
+          ctx.fillStyle = rgba(
+            {
+              r: Math.min(255, f.rgb.r + 75),
+              g: Math.min(255, f.rgb.g + 75),
+              b: Math.min(255, f.rgb.b + 75)
+            },
+            0.9
+          );
+          ctx.fillText(f.name, f.x, labelY);
+        }
+        ctx.restore();
+      }
+
+      function render(nowMs) {
+        const nowSec = nowMs * 0.001;
+
+        renderSkyScene(skyCtx, nowSec);
+
+        // Draw sky to main canvas
+        ctx.drawImage(skyCanvas, 0, 0, skyCanvas.width, skyCanvas.height, 0, 0, width, horizonY);
+
+        // Draw rippled mirror reflection below horizon
+        renderWaterReflection(nowSec);
+
+        // Draw crisp agent labels over the sky
+        renderLabels();
+      }
+
+      // =========================================================
+      // Main Animation Loop
+      // =========================================================
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        update(dt, now);
+        render(now);
+        requestAnimationFrame(frame);
+      }
+
+      // =========================================================
+      // DOM Events
+      // =========================================================
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        placeLantern(x, y);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = e.clientX - rect.left;
+        pointer.y = e.clientY - rect.top;
+        pointer.active = true;
+        pointer.lastMoved = performance.now();
+      });
+
+      canvas.addEventListener('pointerleave', () => {
+        pointer.active = false;
+      });
+
+      btnAdd.addEventListener('click', () => {
+        addFirefly();
+      });
+
+      btnSound.addEventListener('click', () => {
+        dismissHint();
+        const next = !synth.enabled;
+        synth.setEnabled(next);
+        if (next) {
+          synth.ensureStarted();
+          synth.playGlassNote(6, { volume: 0.1, duration: 1.5 });
+        }
+        btnSound.textContent = next ? 'Звук: Вкл' : 'Звук: Выкл';
+        btnSound.classList.toggle('sound-on', next);
+        btnSound.classList.toggle('sound-off', !next);
+      });
+
+      btnClear.addEventListener('click', () => {
+        synth.ensureStarted();
+        dismissHint();
+        lanterns = [];
+        synth.playGlassNote(2, { volume: 0.08, duration: 1.6 });
+      });
+
+      btnSave.addEventListener('click', () => {
+        dismissHint();
+        // Render one clean frame and download as PNG postcard
+        const link = document.createElement('a');
+        const ts = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        link.download = `firefly-garden-${ts}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      });
+
+      window.addEventListener('resize', resize);
+
+      resize();
+      initCast();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

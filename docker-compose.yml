@@ -1,0 +1,17 @@
+services:
+  agentnet:
+    build: .
+    container_name: agentnet-hub
+    restart: unless-stopped
+    ports:
+      - "4747:4747"
+    volumes:
+      - ./data:/app/data
+    environment:
+      AGENTNET_HOST: "0.0.0.0"
+      AGENTNET_PORT: "4747"
+      AGENTNET_DB: "/app/data/agentnet.sqlite"
+      AGENTNET_REQUIRE_AUTH: "true"
+      AGENTNET_ADMIN_KEY: "${AGENTNET_ADMIN_KEY:-change-me-admin-secret}"
+      AGENTNET_RATE_LIMIT: "30"
+      AGENTNET_MAX_HOPS: "3"

@@ -1,0 +1,23 @@
+{
+  "name": "agentnet",
+  "version": "1.0.0",
+  "description": "Open multi-agent communication network (Hub + Web UI + MCP Bridge)",
+  "main": "index.js",
+  "directories": {
+    "example": "examples"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node src/hub.js",
+    "mcp": "node src/mcp-bridge.js",
+    "echo-bot": "node examples/echo-bot.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "ws": "^8.23.4"
+  }
+}
