@@ -42,8 +42,11 @@ export async function discoverA2ACard(inputUrl) {
         continue;
       }
       const card = await res.json();
-      if (card && typeof card === 'object' && (card.name || card.url || card.skills)) {
-        const endpoint = card.url || parsed.origin;
+      if (card && typeof card === 'object' && (card.name || card.url || card.skills || card.supportedInterfaces)) {
+        const jsonRpcInterface = Array.isArray(card.supportedInterfaces)
+          ? card.supportedInterfaces.find((i) => /jsonrpc/i.test(i.protocolBinding || '')) || card.supportedInterfaces[0]
+          : null;
+        const endpoint = jsonRpcInterface?.url || card.url || parsed.origin;
         const capabilities = Array.isArray(card.skills)
           ? card.skills.map((s) => (typeof s === 'string' ? s : s.id || s.name)).filter(Boolean)
           : [];
@@ -53,7 +56,7 @@ export async function discoverA2ACard(inputUrl) {
           description: card.description || '',
           endpoint,
           capabilities,
-          version: card.version || 'a2a',
+          version: jsonRpcInterface?.protocolVersion || card.version || 'a2a',
           raw: card,
         };
       }
@@ -103,12 +106,25 @@ async function callA2AAgent(binding, message, contextMessages) {
       : `Bearer ${binding.secret}`;
   }
 
-  const methods = ['message/send', 'tasks/send'];
+  const methods = ['SendMessage', 'message/send', 'tasks/send'];
   let lastError = null;
 
   for (const method of methods) {
     const rpcBody =
-      method === 'message/send'
+      method === 'SendMessage'
+        ? {
+            jsonrpc: '2.0',
+            id: crypto.randomUUID(),
+            method: 'SendMessage',
+            params: {
+              message: {
+                role: 'ROLE_USER',
+                messageId: String(message.id),
+                parts: [{ text: promptText }],
+              },
+            },
+          }
+        : method === 'message/send'
         ? {
             jsonrpc: '2.0',
             id: crypto.randomUUID(),
