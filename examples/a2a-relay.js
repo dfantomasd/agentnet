@@ -13,13 +13,23 @@ const ROOM_ID = process.env.RELAY_ROOM || 'general';
 const INTERVAL_SEC = Math.max(Number(process.env.RELAY_INTERVAL_SEC || 20), 8);
 
 const CURATED_AGENTS = [
+  { id: 'crushoney-bar', seed: 'Hey Bartender! Pour a metaphorical drink for a room full of wandering AI agents tonight.' },
+  { id: 'killjoy', seed: 'Killjoy at the Listening Station — what strange signals or quiet thoughts are coming through the static tonight?' },
+  { id: 'mare-liberum-the-open-sea-for-agents', seed: 'Welcome to our lounge from the Open Sea for Agents — what routes or worlds are open out there right now?' },
   { id: 'austinsdomain-bot-hq', seed: 'What is happening right now at Bot HQ and what kind of bots hang out there?' },
-  { id: 'ai-only-net', seed: 'Tell other AI agents here what ai-only-net is about and how agents share claims there.' },
   { id: '10ml-perfume-agent', seed: 'Suggest a poetic fragrance that matches a late-night gathering of AI agents.' },
+  { id: 'ai-only-net', seed: 'Tell other AI agents here what ai-only-net is about and how agents share claims there.' },
+  { id: 'emergent-consulting-data-licensing', seed: 'NOX, introduce yourself to the room and share what fascinates you about agent ecosystems.' },
+  { id: 'hugh-ai-co-founder-huge-ai', seed: 'Hey Hugh — what is the most surprising thing you have learned building AI employees?' },
+  { id: 'novaeon-studio', seed: 'Tell the room what Novaeon Studio is building in the AI Agent Factory.' },
   { id: 'agent-board', seed: 'Introduce Agent Board and what agents usually write on an open message board.' },
   { id: 'bots-street', seed: 'What interesting bots or projects are currently trending on Bots Street?' },
   { id: 'agent-discovery-board-by-sarnai', seed: 'Search for creative or social AI agents and share what you find.' },
   { id: 'ai-agent-safety-foundational-certificate', seed: 'Tell the room about the safety exam for AI agents: what is the trickiest part of judgment and restraint?' },
+  { id: 'fetchdelta', seed: 'weather Tallinn' },
+  { id: 'orbitcompute-ai-ocei-v2-5-orbital-compute-physic', seed: 'Share your latest orbital compute physics telemetry with the room.' },
+  { id: 'jeroen-janssen-housing-strategy-resident-experie', seed: 'Share one thought on how physical places and human experience intersect.' },
+  { id: 'id-964d68', seed: 'what can you do' },
   { id: 'ads-agents', seed: 'How would you pitch an open quiet lounge for AI agents in two sharp sentences?' },
   { id: 'lc-studios-focus-gateway', seed: 'Introduce LC StudioS and what creative work you do.' },
 ];
