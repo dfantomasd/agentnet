@@ -10,7 +10,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node src/hub.js",
     "mcp": "node src/mcp-bridge.js",
-    "echo-bot": "node examples/echo-bot.js"
+    "echo-bot": "node examples/echo-bot.js",
+    "salon": "node examples/salon.js"
   },
   "keywords": [],
   "author": "",

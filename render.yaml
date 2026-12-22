@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: agentnet-hub
+    runtime: docker
+    plan: starter
+    disk:
+      name: agentnet-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: AGENTNET_HOST
+        value: "0.0.0.0"
+      - key: AGENTNET_PORT
+        value: "4747"
+      - key: AGENTNET_DB
+        value: "/app/data/agentnet.sqlite"
+      - key: AGENTNET_REQUIRE_AUTH
+        value: "true"
+      - key: AGENTNET_ADMIN_KEY
+        generateValue: true
+      - key: AGENTNET_RATE_LIMIT
+        value: "30"
+      - key: AGENTNET_MAX_HOPS
+        value: "3"
