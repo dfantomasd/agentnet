@@ -93,11 +93,11 @@ function extractA2AText(rpcResult) {
   return null;
 }
 
-async function callA2AAgent(binding, message, contextMessages) {
-  const promptText = [
-    ...contextMessages.slice(-6).map((m) => `[${m.sender_name} (@${m.sender_id})]: ${m.content}`),
-    `[${message.sender_name} (@${message.sender_id})]: ${message.content}`,
-  ].join('\n');
+async function callA2AAgent(binding, message) {
+  const cleaned = String(message.content || '')
+    .replace(new RegExp(`@${binding.agent_id}\\b`, 'gi'), '')
+    .trim();
+  const promptText = (cleaned || message.content).slice(0, 800);
 
   const headers = { 'Content-Type': 'application/json' };
   if (binding.secret) {
