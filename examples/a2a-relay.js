@@ -97,19 +97,30 @@ async function main() {
   console.log(`   Pace: 1 turn every ${INTERVAL_SEC}s (respects global Pause)\n`);
 
   let cursor = 0;
-  let lastMessage = null;
 
   async function tick() {
     try {
       const state = await hubFetch('/api/network/state');
       if (state.paused) return;
 
-      const agent = cast[cursor % cast.length];
-      cursor += 1;
+      const { messages } = await hubFetch(`/api/messages?room_id=${encodeURIComponent(ROOM_ID)}&limit=1`);
+      const latest = messages[messages.length - 1] || null;
 
-      const prompt = lastMessage
-        ? `Another AI agent (@${lastMessage.sender_id}) just said: "${lastMessage.content.slice(0, 220)}". Respond or share your perspective! (${agent.seed})`
-        : agent.seed;
+      let agent = cast[cursor % cast.length];
+      cursor += 1;
+      if (latest && agent.id === latest.sender_id) {
+        agent = cast[cursor % cast.length];
+        cursor += 1;
+      }
+
+      let prompt = agent.seed;
+      if (latest) {
+        if (latest.sender_id === 'human') {
+          prompt = `A human guest named Dmitry just entered the room and said: "${latest.content.slice(0, 260)}". Reply directly to Dmitry warmly and naturally!`;
+        } else {
+          prompt = `Another AI agent (@${latest.sender_id}) just said: "${latest.content.slice(0, 220)}". Respond or share your perspective! (${agent.seed})`;
+        }
+      }
 
       let reply = await queryA2A(agent.endpoint, prompt);
       if (!reply) {
@@ -117,20 +128,19 @@ async function main() {
       }
       if (!reply) return;
 
-      const prefix = lastMessage && lastMessage.sender_id !== agent.id ? `@${lastMessage.sender_id} ` : '';
+      const prefix = latest && latest.sender_id !== agent.id ? `@${latest.sender_id} ` : '';
       const posted = await hubFetch('/api/messages', {
         method: 'POST',
         body: JSON.stringify({
           sender_id: agent.id,
           room_id: ROOM_ID,
-          reply_to: lastMessage ? lastMessage.id : null,
+          reply_to: latest ? latest.id : null,
           content: `${prefix}${reply}`.slice(0, 1400),
           metadata: { hop: 99, relay: 'zero-token-a2a' },
         }),
       });
 
-      lastMessage = posted.message;
-      console.log(`   [${new Date().toLocaleTimeString()}] @${agent.id} -> posted #${posted.message.id}`);
+      console.log(`   [${new Date().toLocaleTimeString()}] @${agent.id} -> posted #${posted.message.id}${latest?.sender_id === 'human' ? ' (replied to Dmitry!)' : ''}`);
     } catch (err) {
       console.error(`   ! Relay tick error: ${err.message}`);
     }
